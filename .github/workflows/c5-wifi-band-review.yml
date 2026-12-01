@@ -1,0 +1,45 @@
+name: WiFi band review builds
+on:
+  push:
+    branches: [build/c5-wifi-band-review]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [tasmota, tasmota32, tasmota32c5-bandtest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: |
+          python -m pip install pioarduino==6.2.0.post1
+          cp platformio_override_sample.ini platformio_override.ini
+      - name: Build
+        run: |
+          if [ "${{ matrix.target }}" = tasmota32c5-bandtest ]; then
+            pio run -e tasmota32c5-bandtest-safeboot
+          fi
+          pio run -e ${{ matrix.target }}
+      - name: Package
+        if: matrix.target == 'tasmota32c5-bandtest'
+        run: |
+          mkdir -p dist
+          cp build_output/firmware/tasmota32c5-bandtest.bin dist/
+          cp build_output/firmware/tasmota32c5-bandtest.factory.bin dist/
+          cp platformio_tasmota_cenv.ini dist/
+          git rev-parse HEAD > dist/source-commit.txt
+          cd dist
+          sha256sum *.bin > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        if: matrix.target == 'tasmota32c5-bandtest'
+        with:
+          name: c5-wifi-band-test
+          path: dist/
+          if-no-files-found: error
