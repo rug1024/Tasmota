@@ -27,6 +27,8 @@
 // Also used before scanning, so both connection paths use the selected band.
 bool WifiApplyBand(void) {
   const wifi_band_mode_t band = (5 == Settings->wifi_band) ? WIFI_BAND_MODE_5G_ONLY : WIFI_BAND_MODE_AUTO;
+  wifi_band_mode_t current_band;
+  if ((ESP_OK == esp_wifi_get_band_mode(&current_band)) && (current_band == band)) { return true; }
   const esp_err_t result = esp_wifi_set_band_mode(band);
   if (ESP_OK != result) {
     AddLog(LOG_LEVEL_ERROR, PSTR(D_LOG_WIFI "Cannot set band: %s"), esp_err_to_name(result));
