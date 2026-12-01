@@ -352,6 +352,7 @@
 #define D_CMND_PASSWORD "Password"
 #define D_CMND_HOSTNAME "Hostname"
 #define D_CMND_WIFI "Wifi"
+#define D_CMND_WIFIBAND "WifiBand"
 #define D_CMND_WIFISCAN "WiFiScan"
 #define D_CMND_WIFITEST "WiFiTest"
 #define D_CMND_ETHERNET "Ethernet"

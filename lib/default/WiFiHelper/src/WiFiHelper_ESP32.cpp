@@ -212,6 +212,28 @@ bool WiFiHelper::setPhyMode(WiFiPhyMode_t mode) {
     Thus you are more likely to experience disturbances.
     The response speed and stability is better at HT20 for ESP units.
   */
+#if CONFIG_IDF_TARGET_ESP32C5
+  wifi_protocols_t protocols = {};
+  protocols.ghz_2g = WIFI_PROTOCOL_11B;
+  protocols.ghz_5g = WIFI_PROTOCOL_11A;
+  if (mode >= 2) { protocols.ghz_2g |= WIFI_PROTOCOL_11G; }
+  if (mode >= 3) {
+    protocols.ghz_2g |= WIFI_PROTOCOL_11N;
+    protocols.ghz_5g |= WIFI_PROTOCOL_11N;
+  }
+  if (mode >= 4) {
+    protocols.ghz_2g |= WIFI_PROTOCOL_11AX;
+    protocols.ghz_5g |= WIFI_PROTOCOL_11AC | WIFI_PROTOCOL_11AX;
+  }
+  wifi_bandwidths_t bandwidths = {};
+#if ESP_IDF_VERSION_MAJOR < 6
+  bandwidths.ghz_2g = bandwidths.ghz_5g = WIFI_BW_HT20;
+#else
+  bandwidths.ghz_2g = bandwidths.ghz_5g = WIFI_BW20;
+#endif
+  return (ESP_OK == esp_wifi_set_protocols(WIFI_IF_STA, &protocols)) &&
+         (ESP_OK == esp_wifi_set_bandwidths(WIFI_IF_STA, &bandwidths));
+#else
   // IDF < 6: WIFI_BW_HT20 / IDF >= 6: renamed to WIFI_BW20
 #if ESP_IDF_VERSION_MAJOR < 6
   esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
@@ -232,6 +254,7 @@ bool WiFiHelper::setPhyMode(WiFiPhyMode_t mode) {
     case 2: protocol_bitmap |= WIFI_PROTOCOL_11G;   // 2
   }
   return (ESP_OK == esp_wifi_set_protocol(WIFI_IF_STA, protocol_bitmap));
+#endif  // CONFIG_IDF_TARGET_ESP32C5
 }
 
 void WiFiHelper::setOutputPower(int n) {

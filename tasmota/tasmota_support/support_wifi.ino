@@ -21,6 +21,20 @@
  * Wifi
 \*********************************************************************************************/
 
+#if CONFIG_IDF_TARGET_ESP32C5
+#include <esp_wifi.h>
+
+// Also used before scanning, so both connection paths use the selected band.
+bool WifiApplyBand(void) {
+  const wifi_band_mode_t band = (5 == Settings->wifi_band) ? WIFI_BAND_MODE_5G_ONLY : WIFI_BAND_MODE_AUTO;
+  const esp_err_t result = esp_wifi_set_band_mode(band);
+  if (ESP_OK != result) {
+    AddLog(LOG_LEVEL_ERROR, PSTR(D_LOG_WIFI "Cannot set band: %s"), esp_err_to_name(result));
+  }
+  return ESP_OK == result;
+}
+#endif  // CONFIG_IDF_TARGET_ESP32C5
+
 // Enable one of three below options for wifi re-connection debugging
 //#define WIFI_FORCE_RF_CAL_ERASE            // Erase rf calibration sector on restart only
 //#define WIFI_RF_MODE_RF_CAL                // Set RF_MODE to RF_CAL for restart and deepsleep during user_rf_pre_init
@@ -229,6 +243,12 @@ void WifiConfig(uint8_t type)
     }
 #ifdef USE_WEBSERVER
     else if (WIFI_MANAGER == Wifi.config_type || WIFI_MANAGER_RESET_ONLY == Wifi.config_type) {
+#if CONFIG_IDF_TARGET_ESP32C5
+      // Keep WiFi Manager reachable on its configured 2.4 GHz channel.
+      if (ESP_OK != esp_wifi_set_band_mode(WIFI_BAND_MODE_2G_ONLY)) {
+        AddLog(LOG_LEVEL_ERROR, PSTR(D_LOG_WIFI "Cannot set WiFi Manager band"));
+      }
+#endif
       WifiManagerBegin(WIFI_MANAGER_RESET_ONLY == Wifi.config_type);
     }
 #endif  // USE_WEBSERVER
@@ -391,6 +411,10 @@ void WifiBegin(uint8_t flag, uint8_t channel) {
   }
 #endif  // USE_WIFI_RANGE_EXTENDER
 
+#if CONFIG_IDF_TARGET_ESP32C5
+  if (!WifiApplyBand()) { return; }
+  if ((5 == Settings->wifi_band) && (channel <= 14)) { channel = 0; }
+#endif
   WiFiSetSleepMode();
   WifiSetOutputPower();
 #ifdef ESP32
@@ -516,6 +540,9 @@ void WifiBeginAfterScan(void)
   // Init scan
   if (3 == Wifi.scan_state) {
     if (WiFi.scanComplete() != WIFI_SCAN_RUNNING) {
+#if CONFIG_IDF_TARGET_ESP32C5
+      if ((WiFi.getMode() == WIFI_STA) && !WifiApplyBand()) { return; }
+#endif
       WiFi.scanNetworks(true);                      // Start wifi scan async
       Wifi.scan_state++;
       AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "Network (re)scan started..."));
@@ -549,6 +576,9 @@ void WifiBeginAfterScan(void)
 
         WiFiHelper::getNetworkInfo(i, ssid_scan, sec_scan, rssi_scan, bssid_scan, chan_scan, hidden_scan);
 
+#if CONFIG_IDF_TARGET_ESP32C5
+        if ((5 == Settings->wifi_band) && (chan_scan <= 14)) { continue; }
+#endif
         bool known = false;
         uint32_t j;
         for (j = 0; j < MAX_SSIDS; j++) {
@@ -592,6 +622,9 @@ void WifiBeginAfterScan(void)
   // Init scan for wifiscan command
   if (6 == Wifi.scan_state) {
     if (wifi_scan_result != WIFI_SCAN_RUNNING) {
+#if CONFIG_IDF_TARGET_ESP32C5
+      if ((WiFi.getMode() == WIFI_STA) && !WifiApplyBand()) { return; }
+#endif
       WiFi.scanNetworks(true);                      // Start wifi scan async
       Wifi.scan_state++;
       AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "Network scan started..."));

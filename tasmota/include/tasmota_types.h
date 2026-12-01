@@ -839,7 +839,12 @@ typedef struct {
 #if CONFIG_IDF_TARGET_ESP32S31
   uint8_t       ws_color[4][3];            // EB0
 #else
+#if CONFIG_IDF_TARGET_ESP32C5
+  uint8_t       wifi_band;                 // EB0  0 = automatic, 5 = 5 GHz only
+  uint8_t       free_esp32c5_eb1[11];       // EB1
+#else
   uint8_t       free_no_esp32s31eb0[12];   // EB0
+#endif
 #endif
 
   uint16_t      bme680_iaq_baseline[4];    // EBC
